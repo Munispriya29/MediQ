@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  mysql_db:
+    image: mysql:8.0
+    container_name: mysql_db_prod
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: mediq_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data_prod:/var/lib/mysql
+    networks:
+      - mediq_network
+    restart: always
+
+  ai_engine:
+    build: ./ai_engine
+    container_name: mediq_ai_engine
+    ports:
+      - "5000:5000"
+    networks:
+      - mediq_network
+    restart: always
+    depends_on:
+      - mysql_db
+
+  backend:
+    build: ./backend
+    container_name: mediq_backend
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql_db:3306/mediq_db?allowPublicKeyRetrieval=true&useSSL=false
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      # Assuming your code uses an env var for the AI engine URL. If not, it will need to be configured to point to http://ai_engine:5000
+    ports:
+      - "8080:8080"
+    networks:
+      - mediq_network
+    restart: always
+    depends_on:
+      - mysql_db
+      - ai_engine
+
+  frontend:
+    build: ./frontend
+    container_name: mediq_frontend
+    ports:
+      - "80:80"
+    networks:
+      - mediq_network
+    restart: always
+    depends_on:
+      - backend
+
+networks:
+  mediq_network:
+    driver: bridge
+
+volumes:
+  mysql_data_prod:
